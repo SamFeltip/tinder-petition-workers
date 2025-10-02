@@ -1,18 +1,27 @@
-/**
- * Welcome to Cloudflare Workers! This is your first worker.
- *
- * - Run `npm run dev` in your terminal to start a development server
- * - Open a browser tab at http://localhost:8787/ to see your worker in action
- * - Run `npm run deploy` to publish your worker
- *
- * Bind resources to your worker in `wrangler.jsonc`. After adding bindings, a type definition for the
- * `Env` object can be regenerated with `npm run cf-typegen`.
- *
- * Learn more at https://developers.cloudflare.com/workers/
- */
+import { DurableObject } from 'cloudflare:workers';
 
-export default {
-	async fetch(request, env, ctx): Promise<Response> {
-		return new Response('Hello World!');
-	},
-} satisfies ExportedHandler<Env>;
+type Env = {};
+
+export class Counter extends DurableObject {
+	constructor(ctx: DurableObjectState, env: Env) {
+		super(ctx, env);
+		this.ctx.blockConcurrencyWhile(async () => {
+			await this.ctx.storage.put<Map<WebSocket, string>>('sockets', new Map());
+		});
+	}
+
+	async fetch(request: Request) {
+		const url = new URL(request.url);
+		const id = url.searchParams.get('id');
+		if (!id) return new Response('Missing id', { status: 400 });
+
+		const [client, server] = Object.values(new WebSocketPair());
+		this.ctx.acceptWebSocket(server);
+
+		let sockets = await this.ctx.storage.get<Map<WebSocket, string>>('sockets');
+		if (!sockets) sockets = new Map();
+		sockets.set(server, id);
+
+		return new Response(null, { status: 101, webSocket: client });
+	}
+}
