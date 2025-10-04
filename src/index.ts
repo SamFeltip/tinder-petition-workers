@@ -1,27 +1,41 @@
-import { DurableObject } from 'cloudflare:workers';
+// import { ImageRequests } from './image_requests_do';
+import { ImageQueue } from './image_queue_do';
+import { ImageGenerator } from './image_generator';
+import { DurableObject, WorkerEntrypoint } from 'cloudflare:workers';
+// import { Env } from './env';
+import { ImageRequests } from './image_requests_do';
 
-type Env = {};
+export default {
+	async fetch(req: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
+		console.log('request');
+		if (req.headers.get('Upgrade') !== 'websocket') {
+			return new Response('Worker expected Upgrade: websocket', {
+				status: 426,
+			});
+		}
 
-export class Counter extends DurableObject {
-	constructor(ctx: DurableObjectState, env: Env) {
-		super(ctx, env);
-		this.ctx.blockConcurrencyWhile(async () => {
-			await this.ctx.storage.put<Map<WebSocket, string>>('sockets', new Map());
-		});
-	}
+		if (req.method !== 'GET') {
+			return new Response('Worker expected GET method', {
+				status: 400,
+			});
+		}
 
-	async fetch(request: Request) {
-		const url = new URL(request.url);
+		const url = new URL(req.url);
 		const id = url.searchParams.get('id');
-		if (!id) return new Response('Missing id', { status: 400 });
+		if (!id) {
+			return new Response('Missing id', { status: 400 });
+		}
 
-		const [client, server] = Object.values(new WebSocketPair());
-		this.ctx.acceptWebSocket(server);
+		// const stub = env.IMAGE_REQUESTS_DO.getByName('id');
+		const stub = env.IMAGE_REQUESTS_DO.idFromName(`img-req-${id}`);
+		const room = env.IMAGE_REQUESTS_DO.get(stub);
+		// add connection
+		// console.log('[index] returning websocket client');
 
-		let sockets = await this.ctx.storage.get<Map<WebSocket, string>>('sockets');
-		if (!sockets) sockets = new Map();
-		sockets.set(server, id);
+		const stub = env.IMAGE_QUEUE_DO;
 
-		return new Response(null, { status: 101, webSocket: client });
-	}
-}
+		return room.fetch(req);
+	},
+};
+
+export { ImageRequests, ImageQueue, ImageGenerator };

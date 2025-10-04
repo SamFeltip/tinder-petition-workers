@@ -1,14 +1,12 @@
-type Env = {
-	IMAGES_BUCKET: R2Bucket;
-	IMAGE_QUEUE: Queue;
-	ROOM: DurableObjectNamespace;
-	AI: Ai;
-};
+import { DurableObject, WorkerEntrypoint } from 'cloudflare:workers';
+import { Env } from './env';
 
-export class ImageGenerator {
+export class ImageQueue extends DurableObject<Env> {
 	private inProgress: Set<string> = new Set();
 
-	constructor(private state: DurableObjectState, private env: Env) {}
+	constructor(ctx: DurableObjectState, env: Env) {
+		super(ctx, env);
+	}
 
 	async fetch(req: Request) {
 		const url = new URL(req.url);
@@ -44,7 +42,7 @@ export class ImageGenerator {
 		}
 
 		// Generate image
-		const aiResp = await fetch('https://ai.example.com/generate', {
+		const aiResp = await fetch(`${this.env.HOST_IMAGE_GEN}/generate`, {
 			method: 'POST',
 			body: JSON.stringify({ prompt: title }),
 			headers: { 'Content-Type': 'application/json' },
@@ -52,20 +50,27 @@ export class ImageGenerator {
 		const arrayBuffer = await aiResp.arrayBuffer();
 
 		// Store in R2
-		await this.env.IMAGES_BUCKET.put(`${id}.png`, arrayBuffer);
+		const url = `${id}.png`;
+		await this.env.IMAGES_BUCKET.put(url, arrayBuffer);
 
 		this.inProgress.delete(id);
 
 		// Notify WebSocket DO
-		const roomId = this.env.ROOM.idFromName(id);
-		const room = this.env.ROOM.get(roomId);
-		await room.fetch('https://internal/notify', {
-			method: 'POST',
-			body: JSON.stringify({
-				id,
-				url: `https://<your-r2-public-domain>/${id}.png`,
-			}),
-		});
+		// const roomId = this.env.IMAGE_REQUESTS_DO.idFromName(id);
+		// const room = this.env.IMAGE_REQUESTS_DO.get(roomId);
+		const stub = this.env.IMAGE_REQUESTS_DO.idFromName('id');
+		const room = this.env.IMAGE_REQUESTS_DO.get(stub);
+		return await room.handleNotify(id, url);
+
+		// await room.handleNotify();
+
+		// await room.fetch('/notify', {
+		// 	method: 'POST',
+		// 	body: JSON.stringify({
+		// 		id,
+		// 		url: `${this.env.HOST_IMAGE_BUCKET}/${id}.png`,
+		// 	}),
+		// });
 
 		return new Response('ok');
 	}

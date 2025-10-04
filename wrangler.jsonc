@@ -5,11 +5,39 @@
 {
 	"$schema": "node_modules/wrangler/config-schema.json",
 	"name": "tinder-petition-workers",
-	"main": "src/index.ts",
 	"compatibility_date": "2025-10-01",
+	"main": "src/index.ts",
+	"durable_objects": {
+		"bindings": [
+			{
+				"name": "IMAGE_QUEUE_DO",
+				"class_name": "ImageQueue"
+			},
+
+			{
+				"name": "IMAGE_REQUESTS_DO",
+				"class_name": "ImageRequests"
+			}
+		]
+	},
+
+	"migrations": [
+		{
+			"tag": "v1",
+			"new_classes": ["ImageQueue", "ImageRequests"]
+		}
+	],
+
+	"r2_buckets": [
+		{
+			"binding": "IMAGES_BUCKET",
+			"bucket_name": "tinder-petition-images"
+		}
+	],
+
 	"observability": {
 		"enabled": true
-	}
+	},
 	/**
 	 * Smart Placement
 	 * Docs: https://developers.cloudflare.com/workers/configuration/smart-placement/#smart-placement
@@ -25,7 +53,11 @@
 	 * Environment Variables
 	 * https://developers.cloudflare.com/workers/wrangler/configuration/#environment-variables
 	 */
-	// "vars": { "MY_VARIABLE": "production_value" }
+	"vars": {
+		"HOST_IMAGE_GEN": "https://example.com",
+		"HOST_IMAGE_BUCKET": "https://example.com",
+		"HOST_IMAGE_QUEUE": "https://example.com"
+	}
 	/**
 	 * Note: Use secrets to store sensitive data.
 	 * https://developers.cloudflare.com/workers/configuration/secrets/
