@@ -92,8 +92,8 @@ export class ImageQueue extends DurableObject<Env> {
 
 		// Generate image
 		const aiResponse = await this.env.AI.run('@cf/stabilityai/stable-diffusion-xl-base-1.0', {
-			prompt: `a single eye-catching pdf colour print poster for the following petition: ${title.substring(0, 50)}`,
-			negative_prompt: 'text, logos, painting, busy, poor quality, old fashioned',
+			prompt: `a single textless eye-catching pdf colour print poster for the following petition: ${title.substring(0, 50)}`,
+			negative_prompt: 'words, text, logos, painting, busy, poor quality, old fashioned',
 			height: 1024,
 			width: 768,
 		});
