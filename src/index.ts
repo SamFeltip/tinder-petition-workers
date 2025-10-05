@@ -2,7 +2,7 @@
 import { ImageQueue } from './image_queue_do';
 import { ImageGenerator } from './image_generator';
 import { DurableObject, WorkerEntrypoint } from 'cloudflare:workers';
-// import { Env } from './env';
+import { Env } from './env';
 import { ImageRequests } from './image_requests_do';
 
 export default {
@@ -27,12 +27,15 @@ export default {
 		}
 
 		// const stub = env.IMAGE_REQUESTS_DO.getByName('id');
-		const stub = env.IMAGE_REQUESTS_DO.idFromName(`img-req-${id}`);
-		const room = env.IMAGE_REQUESTS_DO.get(stub);
+		const reqStub = env.IMAGE_REQUESTS_DO.idFromName(`img-req-${id}`);
+		const room = env.IMAGE_REQUESTS_DO.get(reqStub);
 		// add connection
 		// console.log('[index] returning websocket client');
 
-		const stub = env.IMAGE_QUEUE_DO;
+		const queueStub = env.IMAGE_QUEUE_DO.idFromName(`img-queue`);
+		const queueRoom = env.IMAGE_REQUESTS_DO.get(reqStub);
+		console.log('[index] requesting image generation');
+		queueRoom.fetch(new Request('/generate', { method: 'POST', body: JSON.stringify({ id }) }));
 
 		return room.fetch(req);
 	},

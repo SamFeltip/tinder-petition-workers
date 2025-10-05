@@ -9,6 +9,7 @@ export class ImageGenerator {
 		const { title: petitionTitle } = await request.json<{ title: string }>();
 
 		if (!petitionTitle) {
+			console.error('[image_generator] petition was invalid shape:', petitionTitle);
 			return new Response('petition was invalid shape', { status: 500 });
 		}
 
