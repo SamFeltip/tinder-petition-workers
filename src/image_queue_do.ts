@@ -15,54 +15,22 @@ export default {
 		}
 
 		console.log('[image_queue_do] getting image requestor DO', id);
-		const reqStub = env.IMAGE_QUEUE_DO.idFromName(`img-req-${id}`);
-		const room = env.IMAGE_QUEUE_DO.get(reqStub);
 
-		return room.fetch(req);
+		return this.handleGenerate(id, env);
 	},
-};
 
-export class ImageQueue extends DurableObject<Env> {
-	private inProgress: Set<string> = new Set();
-
-	constructor(ctx: DurableObjectState, env: Env) {
-		super(ctx, env);
-	}
-
-	async fetch(req: Request) {
-		console.log('[image_queue_do] fetch', req.url);
-		const url = new URL(req.url);
-		const id = url.searchParams.get('id');
-
-		// const { id } = await req.json<{ id: string }>();
-		if (!id) {
-			console.error('[image_queue_do] missing id');
-			return new Response('Missing id', { status: 400 });
-		}
-
-		return this.handleGenerate(id);
-	}
-
-	async handleGenerate(id: string): Promise<Response> {
+	async handleGenerate(id: string, env: Env): Promise<Response> {
 		console.log('[image_queue_do] handleGenerate', id);
-		// Already processing this id?
-		if (this.inProgress.has(id)) {
-			console.log('[image_queue_do] already processing', id);
-			return new Response('already pending');
-		}
 
 		const promptKey = encodeURIComponent(id.replace(/\s+/g, '-').toLowerCase());
 		const url = `${promptKey}.png`;
 
-		this.inProgress.add(id);
-
 		console.log('[image_queue_do] checking existing image', id);
-		const existing = await this.env.IMAGES_BUCKET.head(url);
+		const existing = await env.IMAGES_BUCKET.head(url);
 		if (existing) {
-			this.inProgress.delete(id);
 			console.log('[image_queue_do] image already exists', id);
 
-			const img = await this.env.IMAGES_BUCKET.get(url);
+			const img = await env.IMAGES_BUCKET.get(url);
 			if (!img || !img.body) {
 				console.error('[image_queue_do] image missing body', id);
 				return new Response('image missing body', { status: 500 });
@@ -91,7 +59,7 @@ export class ImageQueue extends DurableObject<Env> {
 		console.log('[image_queue_do] generating image for petition', id, title);
 
 		// Generate image
-		const aiResponse = await this.env.AI.run('@cf/stabilityai/stable-diffusion-xl-base-1.0', {
+		const aiResponse = await env.AI.run('@cf/stabilityai/stable-diffusion-xl-base-1.0', {
 			prompt: `a single textless eye-catching pdf colour print poster for the following petition: ${title.substring(0, 50)}`,
 			negative_prompt: 'words, text, logos, painting, busy, poor quality, old fashioned',
 			height: 1024,
@@ -108,11 +76,9 @@ export class ImageQueue extends DurableObject<Env> {
 		console.log('[image_queue_do] image read, storing', id);
 
 		// Store in R2
-		await this.env.IMAGES_BUCKET.put(url, imageBytes, {
+		await env.IMAGES_BUCKET.put(url, imageBytes, {
 			httpMetadata: { contentType: 'image/png' },
 		});
-
-		this.inProgress.delete(id);
 
 		console.log('[image_queue_do] notifying image requestor', id, url);
 
@@ -121,8 +87,8 @@ export class ImageQueue extends DurableObject<Env> {
 				'content-type': 'image/png',
 			},
 		});
-	}
-}
+	},
+};
 
 async function getPetitionTitle(petitionId: string): Promise<string> {
 	console.log('[image_queue_do] fetching petition title', petitionId);

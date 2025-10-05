@@ -8,26 +8,25 @@
 	"compatibility_date": "2025-10-01",
 	// "main": "src/index.ts",
 	"main": "src/image_queue_do.ts",
-	"durable_objects": {
-		"bindings": [
-			{
-				"name": "IMAGE_QUEUE_DO",
-				"class_name": "ImageQueue"
-			}
+	// "durable_objects": {
+	// 	"bindings": [
+	// {
+	// 	"name": "IMAGE_QUEUE_DO",
+	// 	"class_name": "ImageQueue"
+	// }
+	// {
+	// 	"name": "IMAGE_REQUESTS_DO",
+	// 	"class_name": "ImageRequests"
+	// }
+	// 	]
+	// },
 
-			// {
-			// 	"name": "IMAGE_REQUESTS_DO",
-			// 	"class_name": "ImageRequests"
-			// }
-		]
-	},
-
-	"migrations": [
-		{
-			"tag": "v1",
-			"new_classes": ["ImageQueue", "ImageRequests"]
-		}
-	],
+	// "migrations": [
+	// 	{
+	// 		"tag": "v1",
+	// 		"new_classes": ["ImageQueue", "ImageRequests"]
+	// 	}
+	// ],
 
 	"ai": {
 		"binding": "AI"
@@ -59,11 +58,7 @@
 	 * Environment Variables
 	 * https://developers.cloudflare.com/workers/wrangler/configuration/#environment-variables
 	 */
-	"vars": {
-		"HOST_IMAGE_GEN": "https://example.com",
-		"HOST_IMAGE_BUCKET": "https://example.com",
-		"HOST_IMAGE_QUEUE": "https://example.com"
-	}
+	"vars": {}
 	/**
 	 * Note: Use secrets to store sensitive data.
 	 * https://developers.cloudflare.com/workers/configuration/secrets/
